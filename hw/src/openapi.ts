@@ -54,9 +54,34 @@ const UpdateAnnouncementRequestSchema = registry.register(
   "UpdateAnnouncementRequest",
   patchAnnouncementsIdSchema,
 );
+const imageField = z.string().optional().openapi({
+  type: "string",
+  format: "binary",
+  description: "Optional photo (JPEG, PNG, WEBP or GIF, max 5 MB)",
+});
 
+const CreateAnnouncementFormSchema = registry.register(
+  "CreateAnnouncementForm",
+  z.object({
+    title: postAnnouncementsSchema.shape.title,
+    description: postAnnouncementsSchema.shape.description,
+    price: z.number().positive(),
+    category: postAnnouncementsSchema.shape.category,
+    image: imageField,
+  }),
+);
+
+const UpdateAnnouncementFormSchema = registry.register(
+  "UpdateAnnouncementForm",
+  z.object({
+    title: postAnnouncementsSchema.shape.title.optional(),
+    description: postAnnouncementsSchema.shape.description.optional(),
+    price: z.number().positive().optional(),
+    category: postAnnouncementsSchema.shape.category.optional(),
+    image: imageField,
+  }),
+);
 // ---------- Response schemas ----------
-
 const UserSchema = registry.register(
   "User",
   z.object({
@@ -104,6 +129,10 @@ const AnnouncementSchema = registry.register(
       .openapi({ example: "Автоматична кавомашина у чудовому стані" }),
     price: z.number().openapi({ example: 12500 }),
     category: z.enum(Category).openapi({ example: "sale" }),
+    imageUrl: z.string().nullable().openapi({
+      example:
+        "https://res.cloudinary.com/demo/image/upload/v1/announcements/abc123.jpg",
+    }),
     createdAt: z.string().openapi({
       format: "date-time",
       example: "2025-01-10T12:00:00.000Z",
@@ -147,6 +176,12 @@ const unauthorizedErr = json(ErrorSchema, "Missing, invalid or expired token");
 const forbiddenErr = json(ErrorSchema, "Access denied");
 const notFoundErr = json(ErrorSchema, "Resource not found");
 
+const tooManyRequestsErr = json(
+  ErrorSchema,
+  "Too many requests, please try again later",
+);
+const uploadFailedErr = json(ErrorSchema, "Failed to upload image");
+
 // ---------- Auth paths ----------
 
 registry.registerPath({
@@ -161,6 +196,7 @@ registry.registerPath({
     201: json(AuthResponseSchema, "User registered and token pair issued"),
     400: validationErr,
     409: json(ErrorSchema, "Username or email already taken"),
+    429: tooManyRequestsErr,
   },
 });
 
@@ -176,6 +212,7 @@ registry.registerPath({
     200: json(AuthResponseSchema, "Logged in, token pair issued"),
     400: validationErr,
     401: json(ErrorSchema, "Invalid credentials"),
+    429: tooManyRequestsErr,
   },
 });
 
@@ -191,6 +228,7 @@ registry.registerPath({
     200: json(TokenPairSchema, "New token pair issued"),
     400: validationErr,
     401: json(ErrorSchema, "Invalid or revoked refresh token"),
+    429: tooManyRequestsErr,
   },
 });
 
@@ -203,6 +241,7 @@ registry.registerPath({
   responses: {
     204: { description: "Logged out" },
     401: unauthorizedErr,
+    429: tooManyRequestsErr,
   },
 });
 
@@ -216,6 +255,7 @@ registry.registerPath({
     200: json(UserProfileSchema, "Current user profile"),
     401: unauthorizedErr,
     404: notFoundErr,
+    429: tooManyRequestsErr,
   },
 });
 
@@ -255,13 +295,17 @@ registry.registerPath({
   request: {
     body: {
       required: true,
-      ...json(CreateAnnouncementRequestSchema, "Announcement data"),
+      content: {
+        "multipart/form-data": { schema: CreateAnnouncementFormSchema },
+        "application/json": { schema: CreateAnnouncementRequestSchema },
+      },
     },
   },
   responses: {
     201: json(AnnouncementSchema, "Announcement created"),
     400: validationErr,
     401: unauthorizedErr,
+    502: uploadFailedErr,
   },
 });
 
@@ -275,7 +319,10 @@ registry.registerPath({
     params: AnnouncementParamsSchema,
     body: {
       required: true,
-      ...json(UpdateAnnouncementRequestSchema, "Fields to update"),
+      content: {
+        "multipart/form-data": { schema: UpdateAnnouncementFormSchema },
+        "application/json": { schema: UpdateAnnouncementRequestSchema },
+      },
     },
   },
   responses: {
@@ -284,6 +331,7 @@ registry.registerPath({
     401: unauthorizedErr,
     403: forbiddenErr,
     404: notFoundErr,
+    502: uploadFailedErr,
   },
 });
 
