@@ -3,6 +3,7 @@ import type { Request, Response } from "express";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import prisma from "../../prisma/client.ts";
+import logger from "../logger.ts";
 import type {
   RegisterBody,
   LoginBody,
@@ -21,7 +22,7 @@ const publicUserSelect = {
   name: true,
 } as const;
 
-const generateTokens = (userId: number) => {
+export const generateTokens = (userId: number) => {
   const accessToken = jwt.sign(
     { sub: String(userId), type: "access" },
     JWT_SECRET,
@@ -61,7 +62,7 @@ export const register = async (req: Request, res: Response) => {
   await prisma.refreshToken.create({
     data: { token: tokens.refreshToken, userId: user.id },
   });
-
+  logger.info({ userId: user.id, username: user.username }, "User registered");
   return res.status(201).json({ user, ...tokens });
 };
 
@@ -74,6 +75,7 @@ export const login = async (req: Request, res: Response) => {
     : false;
 
   if (!user || !isPasswordValid) {
+    logger.warn({ username }, "Failed login attempt");
     return res.status(401).json({ error: "Invalid credentials" });
   }
 
@@ -85,7 +87,7 @@ export const login = async (req: Request, res: Response) => {
       data: { token: tokens.refreshToken, userId: user.id },
     }),
   ]);
-
+  logger.info({ userId: user.id, username: user.username }, "User logged in");
   return res.status(200).json({
     user: {
       id: user.id,
