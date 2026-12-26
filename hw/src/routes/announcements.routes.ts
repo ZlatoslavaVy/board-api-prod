@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { uploadImage } from "../middleware/upload.ts";
 import {
   getAnnouncementsQuerySchema,
   announcementIdSchema,
@@ -35,6 +36,7 @@ announcementsRouter.get(
 announcementsRouter.post(
   "/",
   authenticate,
+  uploadImage,
   validateBody(postAnnouncementsSchema),
   createAnnouncementController,
 );
@@ -42,6 +44,7 @@ announcementsRouter.patch(
   "/:id",
   authenticate,
   validateParams(announcementIdSchema),
+  uploadImage,
   validateBody(patchAnnouncementsIdSchema),
   updateAnnouncementController,
 );

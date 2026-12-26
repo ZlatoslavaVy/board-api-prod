@@ -25,17 +25,13 @@ export type AnnouncementIdParams = z.infer<typeof announcementIdSchema>;
 export const postAnnouncementsSchema = z.object({
   title: z.string().trim().min(5).max(50),
   description: z.string().trim().min(10),
-  price: z.number().positive(),
+  price: z.coerce.number().positive(),
   category: z.enum(Category),
 });
 
 export type PostAnnouncementsBody = z.infer<typeof postAnnouncementsSchema>;
 
-export const patchAnnouncementsIdSchema = postAnnouncementsSchema
-  .partial()
-  .refine((data) => Object.keys(data).length > 0, {
-    error: "At least one field is required",
-  });
+export const patchAnnouncementsIdSchema = postAnnouncementsSchema.partial();
 
 export type PatchAnnouncementsIdBody = z.infer<
   typeof patchAnnouncementsIdSchema
