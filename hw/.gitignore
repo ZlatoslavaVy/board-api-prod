@@ -1,0 +1,11 @@
+node_modules/
+hw/node_modules/
+.env
+hw/.env
+/prisma/generated/prisma
+generated/
+/generated/prisma
+uploads/*
+!uploads/.gitkeep
+*.db
+*.db-journal
